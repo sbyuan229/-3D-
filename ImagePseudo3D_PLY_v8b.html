@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>抽象畫 3D 點雲輸出（僅 PLY，無預覽） v8</title>
+<style>
+  :root { --gap: 12px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans TC","Helvetica Neue",Arial; background:#0f1115; color:#eaeef2; }
+  header { padding: 14px 16px; border-bottom:1px solid #222630; }
+  header h1 { margin:0; font-size:16px; letter-spacing:.4px; }
+  main { max-width: 860px; margin: 0 auto; padding: 16px; }
+  fieldset { border:1px solid #2b3140; border-radius:10px; margin: var(--gap) 0; padding: 12px; }
+  legend { padding: 0 8px; color:#9bb0d3; }
+  .row { display:grid; grid-template-columns: 1fr auto; align-items:center; gap:10px; margin:8px 0; }
+  .row input[type="number"], .row select { width:140px; background:#0b0d10; border:1px solid #2b3140; color:#eaeef2; border-radius:6px; padding:6px 8px; }
+  .row input[type="range"] { width:220px; }
+  .row input[type="checkbox"] { transform: scale(1.1); }
+  .desc { font-size:12px; color:#9fb0c6; margin:-4px 0 8px; line-height:1.45; }
+  .hint { font-size:12px; color:#98a3b5; }
+  .buttons { display:flex; gap:8px; flex-wrap:wrap; }
+  button { background:#1e6fff; border:none; color:#fff; padding:10px 12px; border-radius:8px; font-weight:600; cursor:pointer; }
+  button.secondary { background:#273043; }
+  button:disabled { opacity:.6; cursor:not-allowed; }
+  #error { display:none; padding:10px 12px; background:#3a1212; color:#ffd5d5; border:1px solid #703333; border-radius:8px; white-space:pre-wrap; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>圖片偽3D取樣模擬器</h1>
+</header>
+<main>
+  <div id="error"></div>
+  <fieldset>
+    <legend>1) 來源影像</legend>
+    <div class="row">
+      <label>上傳影像（PNG/JPG/WEBP）</label>
+      <input id="file" type="file" accept="image/*">
+    </div>
+    <div class="desc">載入你的抽象畫影像，後續高度與顏色皆由此計算。</div>
+    <div class="row">
+      <label>尺寸模式</label>
+      <select id="fitMode">
+        <option value="contain" selected>等比縮放（完整保留）</option>
+        <option value="cover">等比填滿（可裁切）</option>
+        <option value="native">原始像素（可能很大）</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>最大處理寬度(px)</label>
+      <input id="maxW" type="number" min="64" max="8192" value="1024">
+    </div>
+    <div class="row">
+      <label>最大處理高度(px)</label>
+      <input id="maxH" type="number" min="64" max="8192" value="1024">
+    </div>
+    <div class="desc">處理尺寸越大 → 幾何點越多，但計算越慢。</div>
+  </fieldset>
+
+  <fieldset>
+    <legend>2) 取樣與高度</legend>
+    <div class="row">
+      <label>基礎網格步距 (px)</label>
+      <input id="baseStep" type="number" min="0.001" step="0.001" max="64" value="0.001">
+    </div>
+    <div class="desc">決定基礎解析度。為避免當機，實際計算**自動下限為 1px**；要更細請提高輸入影像解析度。</div>
+    <div class="row">
+      <label>明度取樣倍率 ×</label>
+      <input id="lStep" type="number" min="1" max="16" value="1">
+    </div>
+    <div class="desc">只影響「明度層」點雲密度：實際步距 = 基礎步距 × 此倍率（越大 → 越疏）。</div>
+    <div class="row">
+      <label>飽和度取樣倍率 ×</label>
+      <input id="sStep" type="number" min="1" max="16" value="5">
+    </div>
+    <div class="desc">只影響「飽和度層」點雲密度：同上，可與明度層交錯產生紋理。</div>
+    <div class="row">
+      <label>明度權重</label>
+      <input id="lWeight" type="range" min="0" max="1" step="0.01" value="0.2">
+    </div>
+    <div class="row">
+      <label>飽和度權重</label>
+      <input id="sWeight" type="range" min="0" max="1" step="0.01" value="0.9">
+    </div>
+    <div class="desc">高度 = 明度分量（<code>4*(L-0.5)^2</code>）與飽和度分量依權重混合。勾選反轉可顛倒高低。</div>
+    <div class="row">
+      <label>Z 軸高度倍率</label>
+      <input id="zScale" type="number" min="0.1" max="10000" step="0.1" value="1000">
+    </div>
+    <div class="row">
+      <label>反轉高度</label>
+      <input id="invert" type="checkbox">
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>3) 輸出</legend>
+    <div class="buttons">
+      <button id="exportPLY" disabled>下載 .PLY</button>
+    </div>
+    <div class="hint">檔名格式：<b>原檔名_pointcloud_台北時間戳</b>（YYYYMMDD_HHMMSS）</div>
+  </fieldset>
+
+  <!-- 隱藏用畫布 -->
+  <canvas id="canvas" style="display:none;"></canvas>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const fileEl = $('file');
+  const fitModeEl = $('fitMode');
+  const maxWEl = $('maxW');
+  const maxHEl = $('maxH');
+  const baseStepEl = $('baseStep');
+  const lStepEl = $('lStep');
+  const sStepEl = $('sStep');
+  const lWeightEl = $('lWeight');
+  const sWeightEl = $('sWeight');
+  const zScaleEl = $('zScale');
+  const invertEl = $('invert');
+  const exportPLYBtn = $('exportPLY');
+  const canvas = $('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const errorBox = $('error');
+
+  let imageNameBase = 'image';
+  let sourceImage = null;
+
+  function showError(msg, err) {
+    console.error(msg, err || '');
+    errorBox.style.display = 'block';
+    errorBox.textContent = (msg || '錯誤') + (err ? ('\\n' + (err.message || err)) : '');
+  }
+  function clearError() { errorBox.style.display = 'none'; errorBox.textContent = ''; }
+
+  function rgbToHsl(r, g, b) {
+    r/=255; g/=255; b/=255;
+    const max = Math.max(r,g,b), min = Math.min(r,g,b);
+    let h, s, l = (max+min)/2;
+    if (max === min) { h = 0; s = 0; }
+    else {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      switch(max){
+        case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+        case g: h = (b - r) / d + 2; break;
+        case b: h = (r - g) / d + 4; break;
+      }
+      h /= 6;
+    }
+    return [h, s, l];
+  }
+
+  function sampleAt(x,y) {
+    const d = ctx.getImageData(x, y, 1, 1).data;
+    const r=d[0], g=d[1], b=d[2];
+    const [h,s,l] = rgbToHsl(r,g,b);
+    const hl = 4 * Math.pow(l - 0.5, 2);
+    return { r,g,b, s, hb:hl };
+  }
+
+  function getHeight(hb, hs) {
+    const wl = +lWeightEl.value;
+    const ws = +sWeightEl.value;
+    let h = (wl*hb + ws*hs) / Math.max(1e-6, wl+ws);
+    if (invertEl.checked) h = 1 - h;
+    return Math.min(1, Math.max(0, h));
+  }
+
+  function prepareCanvas() {
+    if (!sourceImage) return;
+    const fitMode = fitModeEl.value;
+    const maxW = Math.max(64, Math.min(8192, parseInt(maxWEl.value,10) || 1024));
+    const maxH = Math.max(64, Math.min(8192, parseInt(maxHEl.value,10) || 1024));
+    const w = sourceImage.naturalWidth, h = sourceImage.naturalHeight;
+    const ar = w/h;
+
+    if (fitMode === 'native') {
+      canvas.width = Math.min(w, maxW);
+      canvas.height = Math.min(h, maxH);
+      ctx.drawImage(sourceImage, 0, 0, canvas.width, canvas.height);
+      return;
+    }
+    if (fitMode === 'cover') {
+      const scale = Math.max(maxW / w, maxH / h);
+      const sw = Math.round(w*scale), sh = Math.round(h*scale);
+      canvas.width = maxW; canvas.height = maxH;
+      const dx = Math.round((maxW - sw)/2);
+      const dy = Math.round((maxH - sh)/2);
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(sourceImage, dx, dy, sw, sh);
+      return;
+    }
+    // contain
+    let targetW = maxW, targetH = Math.round(maxW / ar);
+    if (targetH > maxH) { targetH = maxH; targetW = Math.round(maxH * ar); }
+    canvas.width = targetW; canvas.height = targetH;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(sourceImage, 0, 0, targetW, targetH);
+  }
+
+  function buildPLY() {
+    const baseStep = Math.max(1, parseFloat(baseStepEl.value) || 1); // safety clamp
+    const lStep = baseStep * (parseInt(lStepEl.value,10) || 1);
+    const sStep = baseStep * (parseInt(sStepEl.value,10) || 5);
+    const zScale = parseFloat(zScaleEl.value) || 1000;
+
+    const positions = [];
+    const colors = [];
+
+    for (let y=0; y<canvas.height; y+=lStep) {
+      for (let x=0; x<canvas.width; x+=lStep) {
+        const {r,g,b,s,hb} = sampleAt(x,y);
+        const h = getHeight(hb, s);
+        positions.push(x - canvas.width/2, canvas.height/2 - y, h*zScale);
+        colors.push(r,g,b);
+      }
+    }
+    for (let y=Math.floor(sStep/2); y<canvas.height; y+=sStep) {
+      for (let x=Math.floor(sStep/2); x<canvas.width; x+=sStep) {
+        const {r,g,b,s,hb} = sampleAt(x,y);
+        const h = getHeight(hb, s);
+        positions.push(x - canvas.width/2, canvas.height/2 - y, h*zScale);
+        colors.push(r,g,b);
+      }
+    }
+
+    const n = positions.length/3;
+    let header = "";
+    header += "ply\nformat ascii 1.0\n";
+    header += `element vertex ${n}\n`;
+    header += "property float x\nproperty float y\nproperty float z\n";
+    header += "property uchar red\nproperty uchar green\nproperty uchar blue\n";
+    header += "end_header\n";
+
+    let body = "";
+    for (let i=0;i<n;i++) {
+      const x = positions[i*3+0];
+      const y = positions[i*3+1];
+      const z = positions[i*3+2];
+      const r = colors[i*3+0];
+      const g = colors[i*3+1];
+      const b = colors[i*3+2];
+      body += `${x.toFixed(4)} ${y.toFixed(4)} ${z.toFixed(4)} ${r} ${g} ${b}\n`;
+    }
+    return header + body;
+  }
+
+  function taipeiTimestamp() {
+    const dt = new Date();
+    const parts = new Intl.DateTimeFormat('zh-TW', {
+      timeZone: 'Asia/Taipei',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    }).formatToParts(dt).reduce((acc, p) => (acc[p.type]=p.value, acc), {});
+    return `${parts.year}${parts.month}${parts.day}_${parts.hour}${parts.minute}${parts.second}`;
+  }
+
+  function download(text, mime, filename) {
+    const blob = new Blob([text], {type: mime});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  // === UI ===
+  fileEl.addEventListener('change', async (e) => {
+    try {
+      clearError();
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      imageNameBase = (f.name || 'image').replace(/\.[^.]+$/, '');
+      const url = URL.createObjectURL(f);
+      sourceImage = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = url;
+      });
+      URL.revokeObjectURL(url);
+      prepareCanvas();
+      exportPLYBtn.disabled = false;
+    } catch (err) { showError('載入圖片失敗：', err); }
+  });
+
+  [fitModeEl, maxWEl, maxHEl].forEach(el => el.addEventListener('input', () => { if (sourceImage) prepareCanvas(); }));
+
+  exportPLYBtn.addEventListener('click', () => {
+    try {
+      clearError();
+      if (!sourceImage) { showError('請先上傳圖片'); return; }
+      const ply = buildPLY();
+      const ts = taipeiTimestamp();
+      const name = `${imageNameBase}_pointcloud_${ts}.ply`;
+      download(ply, 'model/x.ply', name);
+    } catch (err) { showError('匯出失敗：', err); }
+  });
+})();
+</script>
+</body>
+</html>
