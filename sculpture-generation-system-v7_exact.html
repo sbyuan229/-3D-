@@ -9,169 +9,54 @@
   
   <style>
     body {
-      margin: 0;
-      padding: 0;
-      background: #000;
-      color: #000;
-      font-family: "Noto Serif TC", "Source Han Serif TC", serif;
-      overflow: hidden;
-      display: flex;
+      margin: 0; padding: 0; background: #000; color: #000;
+      font-family: "Noto Serif TC", serif; overflow: hidden; display: flex;
     }
 
-    /* 側邊控制面板 */
     #ui-panel {
-      position: fixed;
-      left: 0;
-      top: 0;
-      width: 360px;
-      height: 100%;
-      background: #fff;
-      padding: 25px;
-      box-sizing: border-box;
-      z-index: 1000;
-      border-right: 1px solid #000;
-      overflow-y: auto;
+      position: fixed; left: 0; top: 0; width: 360px; height: 100%;
+      background: #fff; padding: 25px; box-sizing: border-box; z-index: 1000;
+      border-right: 1px solid #000; overflow-y: auto;
     }
 
-    h2 {
-      font-size: 18px;
-      font-weight: bold;
-      margin-bottom: 25px;
-      margin-top: 0;
-    }
+    h2 { font-size: 18px; font-weight: bold; margin-bottom: 25px; margin-top: 0; }
+    .section-title { font-size: 11px; color: #999; margin: 20px 0 10px; border-bottom: 1px solid #eee; padding-bottom: 5px; }
 
-    .section-title {
-      font-size: 11px;
-      color: #999;
-      margin: 20px 0 10px;
-      border-bottom: 1px solid #eee;
-      padding-bottom: 5px;
-    }
-
-    /* 自訂中空滑桿樣式 */
-    input[type=range] {
-      -webkit-appearance: none;
-      width: 100%;
-      background: transparent;
-      margin: 12px 0;
-    }
-    input[type=range]:focus {
-      outline: none;
-    }
-    input[type=range]::-webkit-slider-runnable-track {
-      width: 100%;
-      height: 1px;
-      cursor: pointer;
-      background: #000;
-    }
-    /* 中空圓形 Thumb */
+    /* 中空滑桿樣式 */
+    input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; margin: 12px 0; }
+    input[type=range]:focus { outline: none; }
+    input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 1px; cursor: pointer; background: #000; }
     input[type=range]::-webkit-slider-thumb {
-      height: 14px;
-      width: 14px;
-      border-radius: 50%;
-      background: #fff;
-      border: 2.5px solid #000;
-      cursor: pointer;
-      -webkit-appearance: none;
-      margin-top: -7px;
-      box-shadow: 0 0 0 1px #fff;
+      height: 14px; width: 14px; border-radius: 50%; background: #fff;
+      border: 2.5px solid #000; cursor: pointer; -webkit-appearance: none;
+      margin-top: -7px; box-shadow: 0 0 0 1px #fff;
     }
 
-    .slider-container {
-      margin-bottom: 15px;
-    }
-    .slider-header {
-      display: flex;
-      justify-content: space-between;
-      font-size: 12px;
-      margin-bottom: 4px;
-    }
-    .value-display {
-      font-size: 11px;
-      color: #666;
-    }
+    .slider-container { margin-bottom: 15px; }
+    .slider-header { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+    .value-display { font-size: 11px; color: #666; }
 
     /* 黑色主題按鈕 */
     .btn-black {
-      background: #000;
-      color: #fff;
-      border: none;
-      padding: 8px 0;
-      cursor: pointer;
-      font-family: inherit;
-      font-size: 11px;
-      flex: 1;
-      transition: opacity 0.2s;
+      background: #000; color: #fff; border: none; padding: 8px 0;
+      cursor: pointer; font-family: inherit; font-size: 11px; flex: 1;
     }
-    .btn-black:hover {
-      opacity: 0.8;
-    }
+    .btn-main { width: 100%; padding: 12px; font-weight: bold; font-size: 14px; margin-top: 10px; }
+    .btn-outline { background: #fff; color: #000; border: 1px solid #000; width: 100%; padding: 10px; margin-top: 10px; cursor: pointer; font-family: inherit; }
+    .btn-disabled { background: #eee !important; color: #aaa !important; cursor: not-allowed !important; border-color: #ddd !important; }
 
-    .btn-main {
-      width: 100%;
-      padding: 12px;
-      font-weight: bold;
-      font-size: 14px;
-      margin-top: 10px;
-    }
-
-    .btn-outline {
-      background: #fff;
-      color: #000;
-      border: 1px solid #000;
-      width: 100%;
-      padding: 10px;
-      margin-top: 10px;
-      cursor: pointer;
-      font-family: inherit;
-    }
-
-    .btn-disabled {
-      background: #eee !important;
-      color: #aaa !important;
-      cursor: not-allowed !important;
-      border-color: #ddd !important;
-    }
-
-    .button-group {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 20px;
-    }
-
-    /* 進度條 */
-    #status-area {
-      margin-top: 30px;
-      text-align: right;
-    }
-    #percent-text {
-      font-size: 16px;
-    }
-    #progress-bg {
-      width: 100%;
-      height: 2px;
-      background: #eee;
-      margin-top: 5px;
-    }
-    #progress-fill {
-      width: 0%;
-      height: 100%;
-      background: #000;
-      transition: width 0.1s;
-    }
-
-    canvas {
-      display: block;
-    }
+    .button-group { display: flex; gap: 10px; margin-bottom: 20px; }
+    #status-area { margin-top: 30px; text-align: right; }
+    #progress-bg { width: 100%; height: 2px; background: #eee; margin-top: 5px; }
+    #progress-fill { width: 0%; height: 100%; background: #000; transition: width 0.1s; }
+    canvas { display: block; }
   </style>
 </head>
 <body>
 
 <div id="ui-panel">
   <h2>吳沅冠雕塑生成系統</h2>
-  
   <div id="controls-content"></div>
-
   <button id="recBtn" class="btn-black btn-main">開始錄製</button>
   <button id="downloadBtn" class="btn-outline btn-disabled" disabled>下載 STL</button>
   <button id="resetBtn" class="btn-outline">重置</button>
@@ -184,33 +69,34 @@
 
 <script>
 /**
- * 核心邏輯整合
+ * 預設參數設定 (依照截圖數值)
  */
+const DEFAULTS = {
+  nodeCount: 6,
+  layers: 2010,
+  maxWidth: 200,
+  maxLength: 200,
+  stretch: 1.6,
+  radius: 300,
+  bSpeed: 0.038,
+  pSpeed: 0.0207,
+  pMin: 0.31,
+  mSpeed: 1.3,
+  wander: 0.3,
+  seek: 2.0,
+  grav: 0.71,
+  orbit: 2.0
+};
 
 let nodes = [];
 let trail = [];
 let bezierAngle = [], pulseTheta = [];
 let radiusBase;
-
-const DEFAULTS = {
-  nodeCount: 6, layers: 1000, maxWidth: 200, maxLength: 200, stretch: 0,
-  radius: 80, bSpeed: 0.0025, pSpeed: 0.002, pMin: 0.5,
-  mSpeed: 2.2, wander: 0.4, seek: 0.65, grav: 0.15, orbit: 0.5
-};
-
-let itersPerDraw = 1;   
-let shrinkRate = 0.0025; 
-let fadeRate = 1.5;     
-let globalAlphaMultiplier = 0; 
-let fadeInDuration = 600; 
+let globalAlphaMultiplier = 0;
+let fadeInDuration = 600;
 let vpNoiseX, vpNoiseY, trappedIndex = 0, swapTimer = 0;
-
-let isRecording = false;
-let capturedLayers = [];
-let targetFrames = 0;
-
-let sliders = {};
-let valDisplays = {};
+let isRecording = false, capturedLayers = [], targetFrames = 0;
+let sliders = {}, valDisplays = {};
 
 class Node {
   constructor(speedMultiplier, isCenterBound = false) {
@@ -222,8 +108,7 @@ class Node {
     this.acc = createVector(0, 0);
     this.noiseOffset = createVector(random(1000), random(1000));
     this.speedTimer = random(60, 240); 
-    this.currentSpeedFactor = 1.0;     
-    this.targetSpeedFactor = random(0.5, 2.0); 
+    this.currentSpeedFactor = 1.0;
   }
   
   applyForce(force) { this.acc.add(force); }
@@ -231,17 +116,16 @@ class Node {
   update(vpX, vpY) {
     this.speedTimer--;
     if (this.speedTimer <= 0) {
-      this.targetSpeedFactor = random(0.2, 3.5);
+      this.currentSpeedFactor = random(0.5, 2.0);
       this.speedTimer = random(60, 240);
     }
-    this.currentSpeedFactor = lerp(this.currentSpeedFactor, this.targetSpeedFactor, 0.05);
+    
     let baseSpeed = sliders.mSpeed.value();
     let currentMaxSpeed = baseSpeed * this.currentSpeedFactor;
     
     if (this.isCenterBound) {
       let cbX = width * 0.5, cbY = height * 0.5;
-      let d = dist(this.pos.x, this.pos.y, cbX, cbY);
-      if (d > width * 0.125) {
+      if (dist(this.pos.x, this.pos.y, cbX, cbY) > width * 0.1) {
         let seekForce = sliders.seek.value();
         let seek = createVector(cbX - this.pos.x, cbY - this.pos.y);
         this.applyForce(seek.normalize().mult(seekForce));
@@ -271,111 +155,83 @@ class Node {
 }
 
 function setup() {
-  let canvas = createCanvas(windowWidth - 360, windowHeight);
-  canvas.position(360, 0);
-  
+  createCanvas(windowWidth - 360, windowHeight).position(360, 0);
   buildUI();
-  
   document.getElementById('recBtn').onclick = startRecording;
   document.getElementById('resetBtn').onclick = initSimulation;
   document.getElementById('downloadBtn').onclick = exportSTL;
-  
   initSimulation();
 }
 
 function buildUI() {
   const container = document.getElementById('controls-content');
-  
-  const createSection = (title, keys, sectionId) => {
+  const configMap = {
+    nodeCount: { label: '引力數量（不得小於3）', min: 3, max: 20, step: 1, section: '基礎設定' },
+    layers: { label: '目標層數', min: 100, max: 5000, step: 10 },
+    maxWidth: { label: '最大寬度限制 (mm)', min: 50, max: 500, step: 1 },
+    maxLength: { label: '最大長度限制 (mm)', min: 50, max: 500, step: 1 },
+    stretch: { label: '拉伸倍率 (倍)', min: 0.1, max: 10, step: 0.1 }, // 限制不小於等於0
+    radius: { label: '基礎半徑', min: 10, max: 500, step: 1, section: '橫截面細節' },
+    bSpeed: { label: '旋轉速度', min: 0, max: 0.1, step: 0.0001 },
+    pSpeed: { label: '脈動速度', min: 0, max: 0.1, step: 0.0001 },
+    pMin: { label: '最小脈動比率', min: 0.1, max: 1.0, step: 0.01 },
+    mSpeed: { label: '基礎移動速度', min: 0.1, max: 10, step: 0.1, section: '動態物理' },
+    wander: { label: '雜訊擾動力', min: 0, max: 2.0, step: 0.05 },
+    seek: { label: '中心束縛力', min: 0, max: 5.0, step: 0.05 },
+    grav: { label: '引力互吸強度', min: 0, max: 2.0, step: 0.01 },
+    orbit: { label: '軌道力強度', min: 0, max: 5.0, step: 0.05 }
+  };
+
+  const sections = ['基礎設定', '橫截面細節', '動態物理'];
+  sections.forEach(sec => {
     let div = document.createElement('div');
-    div.innerHTML = `<div class="section-title">── ${title} ──</div>`;
+    div.innerHTML = `<div class="section-title">── ${sec} ──</div>`;
     container.appendChild(div);
-    
-    keys.forEach(k => {
-      let config = getSliderConfig(k);
-      let sliderBox = document.createElement('div');
-      sliderBox.className = 'slider-container';
-      sliderBox.innerHTML = `
-        <div class="slider-header">
-          <span>${config.label}</span>
-          <span id="val-${k}" class="value-display">${DEFAULTS[k]}</span>
-        </div>
-        <input type="range" id="sl-${k}" min="${config.min}" max="${config.max}" step="${config.step}" value="${DEFAULTS[k]}">
-      `;
-      container.appendChild(sliderBox);
-      
+
+    Object.keys(configMap).filter(k => (configMap[k].section || '') === sec || (sec === '基礎設定' && !configMap[k].section && ['layers','maxWidth','maxLength','stretch'].includes(k))).forEach(k => {
+      let c = configMap[k];
+      let box = document.createElement('div');
+      box.className = 'slider-container';
+      box.innerHTML = `<div class="slider-header"><span>${c.label}</span><span id="val-${k}" class="value-display">${DEFAULTS[k]}</span></div>
+                       <input type="range" id="sl-${k}" min="${c.min}" max="${c.max}" step="${c.step}" value="${DEFAULTS[k]}">`;
+      container.appendChild(box);
       let el = document.getElementById(`sl-${k}`);
       let disp = document.getElementById(`val-${k}`);
-      
-      // 封裝成 p5 式的對象以便邏輯調用
       sliders[k] = { value: () => parseFloat(el.value), setValue: (v) => { el.value = v; disp.innerText = v; } };
-      valDisplays[k] = disp;
-      
-      el.oninput = () => {
-        disp.innerText = el.value;
-        if (k === 'nodeCount') initSimulation();
-      };
+      el.oninput = () => { disp.innerText = el.value; if (k === 'nodeCount') initSimulation(); };
     });
 
     let btnGroup = document.createElement('div');
     btnGroup.className = 'button-group';
-    btnGroup.innerHTML = `
-      <button class="btn-black" onclick="resetSection('${sectionId}')">預設</button>
-      <button class="btn-black" onclick="randomizeSection('${sectionId}')">隨機</button>
-    `;
+    btnGroup.innerHTML = `<button class="btn-black" onclick="resetSection('${sec}')">預設</button><button class="btn-black" onclick="randomizeSection('${sec}')">隨機</button>`;
     container.appendChild(btnGroup);
-  };
-
-  createSection('基礎設定', ['nodeCount', 'layers', 'maxWidth', 'maxLength', 'stretch'], 'base');
-  createSection('橫截面細節', ['radius', 'bSpeed', 'pSpeed', 'pMin'], 'detail');
-  createSection('動態物理', ['mSpeed', 'wander', 'seek', 'grav', 'orbit'], 'physics');
+  });
 }
 
-function getSliderConfig(k) {
-  const configs = {
-    nodeCount: { label: '引力數量（不得小於3）', min: 3, max: 20, step: 1 },
-    layers: { label: '目標層數', min: 100, max: 5000, step: 10 },
-    maxWidth: { label: '最大寬度限制 (mm)', min: 50, max: 500, step: 1 },
-    maxLength: { label: '最大長度限制 (mm)', min: 50, max: 500, step: 1 },
-    stretch: { label: '拉伸倍率（倍）', min: 0, max: 10, step: 0.1 },
-    radius: { label: '基礎半徑', min: 10, max: 300, step: 1 },
-    bSpeed: { label: '旋轉速度', min: 0, max: 0.05, step: 0.0001 },
-    pSpeed: { label: '脈動速度', min: 0, max: 0.05, step: 0.0001 },
-    pMin: { label: '最小脈動比率', min: 0.1, max: 1.0, step: 0.01 },
-    mSpeed: { label: '基礎移動速度', min: 0.1, max: 10, step: 0.1 },
-    wander: { label: '雜訊擾動力', min: 0, max: 2.0, step: 0.05 },
-    seek: { label: '中心束縛力', min: 0, max: 2.0, step: 0.05 },
-    grav: { label: '引力互吸強度', min: 0, max: 1.0, step: 0.01 },
-    orbit: { label: '軌道力強度', min: 0, max: 2.0, step: 0.05 }
-  };
-  return configs[k];
-}
-
-// 供按鈕調用的全域函數
 window.resetSection = (s) => {
-  let keys = s === 'base' ? ['nodeCount','layers','maxWidth','maxLength','stretch'] : 
-             s === 'detail' ? ['radius','bSpeed','pSpeed','pMin'] : ['mSpeed','wander','seek','grav','orbit'];
+  let keys = s === '基礎設定' ? ['nodeCount','layers','maxWidth','maxLength','stretch'] : 
+             s === '橫截面細節' ? ['radius','bSpeed','pSpeed','pMin'] : ['mSpeed','wander','seek','grav','orbit'];
   keys.forEach(k => sliders[k].setValue(DEFAULTS[k]));
-  if (s === 'base') initSimulation();
+  if (s === '基礎設定') initSimulation();
 };
 
 window.randomizeSection = (s) => {
-  if (s === 'base') {
+  if (s === '基礎設定') {
     sliders.nodeCount.setValue(Math.floor(random(3, 12)));
     sliders.layers.setValue(Math.floor(random(500, 3000)));
-    sliders.stretch.setValue(random(0.5, 5).toFixed(1));
+    sliders.stretch.setValue(random(0.5, 4).toFixed(1));
     initSimulation();
-  } else if (s === 'detail') {
-    sliders.radius.setValue(Math.floor(random(20, 200)));
-    sliders.bSpeed.setValue(random(0.0005, 0.015).toFixed(4));
-    sliders.pSpeed.setValue(random(0.0005, 0.015).toFixed(4));
-    sliders.pMin.setValue(random(0.1, 0.8).toFixed(2));
+  } else if (s === '橫截面細節') {
+    sliders.radius.setValue(Math.floor(random(50, 400)));
+    sliders.bSpeed.setValue(random(0.001, 0.05).toFixed(4));
+    sliders.pSpeed.setValue(random(0.001, 0.05).toFixed(4));
+    sliders.pMin.setValue(random(0.1, 0.7).toFixed(2));
   } else {
-    sliders.mSpeed.setValue(random(0.5, 6).toFixed(1));
-    sliders.wander.setValue(random(0.1, 1.8).toFixed(2));
-    sliders.seek.setValue(random(0.1, 1.8).toFixed(2));
-    sliders.grav.setValue(random(0.01, 0.6).toFixed(2));
-    sliders.orbit.setValue(random(0.1, 1.8).toFixed(2));
+    sliders.mSpeed.setValue(random(0.5, 5).toFixed(1));
+    sliders.wander.setValue(random(0.1, 1.5).toFixed(2));
+    sliders.seek.setValue(random(0.5, 3).toFixed(2));
+    sliders.grav.setValue(random(0.1, 1.2).toFixed(2));
+    sliders.orbit.setValue(random(0.5, 3).toFixed(2));
   }
 };
 
@@ -402,9 +258,8 @@ function initSimulation() {
 function startRecording() {
   targetFrames = sliders.layers.value();
   capturedLayers = []; isRecording = true;
-  const rBtn = document.getElementById('recBtn');
-  rBtn.disabled = true; rBtn.classList.add('btn-disabled');
-  updateStatus(0);
+  document.getElementById('recBtn').disabled = true;
+  document.getElementById('recBtn').classList.add('btn-disabled');
 }
 
 function updateStatus(percent) {
@@ -427,7 +282,6 @@ function draw() {
   let cy = map(noise(vpNoiseY), 0, 1, height * 0.35, height * 0.65);
   vpNoiseX += 0.006; vpNoiseY += 0.006;
 
-  // 物理邏輯
   let minDist = 1e9, nA_idx = 0, nB_idx = 1;
   for (let i = 0; i < nc; i++) {
     for (let k = i+1; k < nc; k++) {
@@ -448,8 +302,8 @@ function draw() {
     let pulseScale = map(sin(pulseTheta[i]), -1, 1, sliders.pMin.value(), 1);
     let lVec = p5.Vector.fromAngle(bezierAngle[i]).mult(sliders.radius.value() * pulseScale);
     pts.push(p5.Vector.add(nodes[i].pos, lVec));
-    bezierAngle[i] = wrapSimple(bezierAngle[i] + sliders.bSpeed.value(), -PI, PI);
-    pulseTheta[i] = wrapSimple(pulseTheta[i] + sliders.pSpeed.value(), -PI, PI);
+    bezierAngle[i] += sliders.bSpeed.value();
+    pulseTheta[i] += sliders.pSpeed.value();
   }
   trail.push({ pts: pts, alpha: 255 });
 
@@ -459,12 +313,12 @@ function draw() {
     for (let k = 0; k < nc; k++) {
       let pP = t.pts[(k + nc - 1) % nc], pC = t.pts[k], pN = t.pts[(k + 1) % nc], pNN = t.pts[(k + 2) % nc];
       curve(pP.x, pP.y, pC.x, pC.y, pN.x, pN.y, pNN.x, pNN.y);
-      pC.x = lerp(pC.x, cx, shrinkRate); pC.y = lerp(pC.y, cy, shrinkRate);
+      pC.x = lerp(pC.x, cx, 0.0025); pC.y = lerp(pC.y, cy, 0.0025);
     }
-    if ((t.alpha -= fadeRate) <= 0) trail.splice(i, 1);
+    if ((t.alpha -= 1.5) <= 0) trail.splice(i, 1);
   }
 
-  if (isRecording && trail.length > 0) {
+  if (isRecording) {
     let raw = trail[trail.length - 1].pts, layer = [];
     for (let i = 0; i < nc; i++) {
       let pP = raw[(i + nc - 1) % nc], pC = raw[i], pN = raw[(i + 1) % nc], pNN = raw[(i + 2) % nc];
@@ -472,7 +326,7 @@ function draw() {
     }
     capturedLayers.push(layer);
     let progress = (capturedLayers.length / targetFrames * 100).toFixed(1);
-    if (frameCount % 5 === 0) updateStatus(progress);
+    updateStatus(progress);
     if (capturedLayers.length >= targetFrames) {
       isRecording = false; updateStatus(100);
       const dBtn = document.getElementById('downloadBtn');
@@ -484,42 +338,33 @@ function draw() {
 function exportSTL() {
   if (capturedLayers.length < 2) return;
   const dBtn = document.getElementById('downloadBtn');
-  dBtn.innerText = "準備中...";
-  
+  dBtn.innerText = "生成中...";
   setTimeout(() => {
-    let mw = sliders.maxWidth.value(), ml = sliders.maxLength.value(), zStretch = sliders.stretch.value();
+    let mw = sliders.maxWidth.value(), ml = sliders.maxLength.value(), stretch = sliders.stretch.value();
     let stl = ["solid WU_Sculpture\n"];
     let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
     capturedLayers.forEach(l => l.forEach(p => { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }));
     let scale = Math.min(mw / (maxX - minX), ml / (maxY - minY));
-
     for (let l = 0; l < capturedLayers.length - 1; l++) {
-      let curr = capturedLayers[l], next = capturedLayers[l+1], zC = l * zStretch, zN = (l + 1) * zStretch;
+      let curr = capturedLayers[l], next = capturedLayers[l+1], zC = l * stretch, zN = (l + 1) * stretch;
       for (let i = 0; i < curr.length; i++) {
         let ni = (i + 1) % curr.length;
         stl.push(makeFacet(curr[i], curr[ni], next[i], zC, zC, zN, scale, minX, minY));
         stl.push(makeFacet(next[i], curr[ni], next[ni], zN, zC, zN, scale, minX, minY));
       }
     }
-    // 封底封頂
-    let first = capturedLayers[0], last = capturedLayers[capturedLayers.length-1], center = {x:(minX+maxX)/2, y:(minY+maxY)/2}, totalZ = (capturedLayers.length - 1) * zStretch;
+    let first = capturedLayers[0], last = capturedLayers[capturedLayers.length-1], center = {x:(minX+maxX)/2, y:(minY+maxY)/2}, totalZ = (capturedLayers.length - 1) * stretch;
     for(let i=0; i<first.length; i++) {
       stl.push(makeFacet(first[i], center, first[(i+1)%first.length], 0, 0, 0, scale, minX, minY));
       stl.push(makeFacet(last[i], last[(i+1)%last.length], center, totalZ, totalZ, totalZ, scale, minX, minY));
     }
     stl.push("endsolid WU_Sculpture");
-    
     const blob = new Blob(stl, {type: 'application/sla'});
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `WU_Sculpture_${sliders.nodeCount.value()}n_${zStretch}x.stl`;
+    a.href = url; a.download = `WU_Sculpture_${sliders.nodeCount.value()}n_${stretch}x.stl`;
     document.body.appendChild(a); a.click();
-    
-    setTimeout(() => { 
-      URL.revokeObjectURL(url); 
-      document.body.removeChild(a); 
-      dBtn.innerText = "下載 STL"; 
-    }, 100);
+    setTimeout(() => { URL.revokeObjectURL(url); document.body.removeChild(a); dBtn.innerText = "下載 STL"; }, 100);
   }, 100);
 }
 
@@ -531,6 +376,5 @@ function makeFacet(p1, p2, p3, z1, z2, z3, s, ox, oy) {
 function wrapSimple(x, min, max) { return (x < min) ? x += max - min : (x > max) ? x += min - max : x; }
 function windowResized() { resizeCanvas(windowWidth - 360, windowHeight); }
 </script>
-
 </body>
 </html>
