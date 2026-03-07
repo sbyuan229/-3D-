@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WU Sculptor Generator v6</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+<style>
+body{margin:0;padding:0;background:#000;overflow:hidden;}
+</style>
+</head>
+<body>
+
+<script>
+// 使用者提供的第六版代碼（未修改）
+
+
+/**
+ * 吳沅冠雕塑生成系統 (Refined UI Edition)
+ * 介面：純黑白、思源宋體、中空滑桿設計、全滑桿控制
+ * 功能：重置清空錄製、Z 軸拉伸、全參數隨機化
+ */
+
+let nodes = [];
+let trail = []; 
+let bezierAngle = [], pulseTheta = [];
+let radiusBase; 
+
+const DEFAULTS = {
+  nodeCount: 6, layers: 1000, maxWidth: 200, maxLength: 200, stretch: 0,
+  radius: 80, bSpeed: 0.0025, pSpeed: 0.002, pMin: 0.5,
+  mSpeed: 2.2, wander: 0.4, seek: 0.65, grav: 0.15, orbit: 0.5
+};
+
+let itersPerDraw = 1;   
+let shrinkRate = 0.0025; 
+let fadeRate = 1.5;     
+let bg0 = 0; 
+let globalAlphaMultiplier = 0; 
+let fadeInDuration = 600; 
+let vpNoiseX, vpNoiseY, trappedIndex = 0, swapTimer = 0;
+
+let isRecording = false;
+let capturedLayers = [];
+let targetFrames = 0;
+let recBtn, downloadBtn, statusDiv, progressBar;
+
+let sliders = {}; 
+let valDisplays = {}; 
+
+class Node {
+  constructor(speedMultiplier, isCenterBound = false) {
+    this.isCenterBound = isCenterBound;
+    this.pos = this.isCenterBound ? 
+      createVector(random(width * 0.375, width * 0.625), random(height * 0.375, height * 0.625)) :
+      createVector(random(width), random(height));
+    this.vel = p5.Vector.random2D();
+    this.acc = createVector(0, 0);
+    this.noiseOffset = createVector(random(1000), random(1000));
+    this.speedTimer = random(60, 240); 
+    this.currentSpeedFactor = 1.0;     
+    this.targetSpeedFactor = random(0.5, 2.0); 
+  }
+  applyForce(force) { this.acc.add(force); }
+  update(vpX, vpY) {
+    this.speedTimer--;
+    if (this.speedTimer <= 0) {
+      this.targetSpeedFactor = random(0.2, 3.5);
+      this.speedTimer = random(60, 240);
+    }
+    this.currentSpeedFactor = lerp(this.currentSpeedFactor, this.targetSpeedFactor, 0.05);
+    let baseSpeed = sliders.mSpeed.value();
+    let currentMaxSpeed = baseSpeed * this.currentSpeedFactor;
+    if (this.isCenterBound) {
+      let cbMinX = width * 0.375, cbMaxX = width * 0.625, cbMinY = height * 0.375, cbMaxY = height * 0.625;
+      if (this.pos.x < cbMinX || this.pos.x > cbMaxX || this.pos.y < cbMinY || this.pos.y > cbMaxY) {
+        let seekForce = sliders.seek.value();
+        let seek = createVector((cbMinX + cbMaxX)/2 - this.pos.x, (cbMinY + cbMaxY)/2 - this.pos.y);
+        this.applyForce(seek.normalize().mult(seekForce));
+      }
+    }
+    let wanderStrength = sliders.wander.value();
+    this.applyForce(p5.Vector.fromAngle(noise(this.noiseOffset.x, this.noiseOffset.y) * TAU * 4).mult(wanderStrength));
+    this.noiseOffset.add(0.01, 0.01);
+    let dirToVp = p5.Vector.sub(this.pos, createVector(vpX, vpY));
+    if (dirToVp.mag() < 300) this.applyForce(dirToVp.normalize().mult(map(dirToVp.mag(), 0, 300, 3.5, 0)));
+    this.vel.add(this.acc);
+    this.vel.limit(currentMaxSpeed); 
+    this.pos.add(this.vel);
+    this.acc.mult(0); 
+    this.bounce();
+  }
+  bounce() {
+    let turn = 0.5, margin = 50;
+    if (this.pos.x < margin) this.applyForce(createVector(turn, 0));
+    if (this.pos.x > width - margin) this.applyForce(createVector(-turn, 0));
+    if (this.pos.y < margin) this.applyForce(createVector(0, turn));
+    if (this.pos.y > height - margin) this.applyForce(createVector(0, -turn));
+  }
+}
+
+function setup() {
+  let fontLink = createElement('link');
+  fontLink.attribute('rel','stylesheet');
+  fontLink.attribute('href','https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&display=swap');
+  createCanvas(windowWidth - 360, windowHeight).position(360,0);
+  createUI();
+  initSimulation();
+}
+
+function createUI(){
+  let panel=createDiv('').style('position','fixed').style('left','0').style('top','0')
+  .style('width','360px').style('height','100%')
+  .style('background','#fff').style('color','#000')
+  .style('padding','25px').style('box-sizing','border-box')
+  .style('font-family','Noto Serif TC, serif')
+  .style('border-right','1px solid #000').style('overflow-y','auto');
+  createDiv('吳沅冠雕塑生成系統').style('font-size','18px').style('font-weight','bold').parent(panel);
+  const addSlider=(label,id,min,max,val,step,parent)=>{
+    let box=createDiv('').parent(parent).style('margin-bottom','14px');
+    let head=createDiv('').parent(box).style('display','flex').style('justify-content','space-between');
+    createSpan(label).style('font-size','12px').parent(head);
+    let value=createSpan(val).style('font-size','11px').parent(head);
+    let s=createSlider(min,max,val,step).parent(box);
+    s.input(()=>value.html(s.value()));
+    sliders[id]=s;
+    valDisplays[id]=value;
+  };
+  createDiv('── 基礎設定 ──').parent(panel);
+  addSlider('引力數量','nodeCount',3,20,DEFAULTS.nodeCount,1,panel);
+  addSlider('目標層數','layers',100,5000,DEFAULTS.layers,10,panel);
+  addSlider('最大寬度','maxWidth',50,500,DEFAULTS.maxWidth,1,panel);
+  addSlider('最大長度','maxLength',50,500,DEFAULTS.maxLength,1,panel);
+  addSlider('拉伸倍率','stretch',0,10,DEFAULTS.stretch,0.1,panel);
+  createDiv('').style('height','20px').parent(panel);
+  recBtn=createButton('開始錄製').parent(panel)
+  .style('width','100%').style('padding','12px')
+  .style('background','#000').style('color','#fff')
+  .style('border','none').style('font-weight','bold');
+  recBtn.mousePressed(startRecording);
+  downloadBtn=createButton('下載 STL').parent(panel)
+  .style('width','100%').style('padding','12px')
+  .style('background','#fff').style('color','#ccc')
+  .style('border','1px solid #ccc');
+  downloadBtn.elt.disabled=true;
+  downloadBtn.mousePressed(exportSTL);
+  statusDiv=createDiv('').parent(panel).style('margin-top','20px');
+  let bar=createDiv('').parent(panel).style('height','2px').style('background','#eee');
+  progressBar=createDiv('').parent(bar).style('height','100%').style('background','#000').style('width','0%');
+}
+
+function initSimulation(){
+  let nc=sliders.nodeCount.value();
+  nodes=[];trail=[];bezierAngle=[];pulseTheta=[];
+  trappedIndex=floor(random(nc));
+  swapTimer=random(120,360);
+  for(let i=0;i<nc;i++){
+    nodes.push(new Node(1.0,i===trappedIndex));
+    bezierAngle[i]=(i*TAU/nc);
+    pulseTheta[i]=random(TAU);
+  }
+  vpNoiseX=random(1000);
+  vpNoiseY=random(2000);
+}
+
+function startRecording(){
+  targetFrames=sliders.layers.value();
+  capturedLayers=[];
+  isRecording=true;
+}
+
+function updateStatus(p){
+  statusDiv.html(p+"%");
+  progressBar.style('width',p+'%');
+}
+
+function draw(){
+  background(bg0);
+  let nc=sliders.nodeCount.value();
+  let cx=width/2;
+  let cy=height/2;
+  for(let i=0;i<nc;i++){
+    nodes[i].update(cx,cy);
+  }
+  let pts=[];
+  for(let i=0;i<nc;i++){
+    let lVec=p5.Vector.fromAngle(bezierAngle[i]).mult(80);
+    pts.push(p5.Vector.add(nodes[i].pos,lVec));
+  }
+  trail.push({pts:pts,alpha:255});
+  stroke(255);
+  noFill();
+  for(let i=trail.length-1;i>=0;i--){
+    let t=trail[i];
+    for(let k=0;k<nc;k++){
+      let p=t.pts[k];
+      let n=t.pts[(k+1)%nc];
+      line(p.x,p.y,n.x,n.y);
+    }
+    if((t.alpha-=fadeRate)<=0) trail.splice(i,1);
+  }
+  if(isRecording){
+    let layer=[];
+    let raw=trail[trail.length-1].pts;
+    for(let i=0;i<raw.length;i++){
+      layer.push({x:raw[i].x,y:raw[i].y});
+    }
+    capturedLayers.push(layer);
+    let prog=(capturedLayers.length/targetFrames*100).toFixed(1);
+    updateStatus(prog);
+    if(capturedLayers.length>=targetFrames){
+      isRecording=false;
+      downloadBtn.elt.disabled=false;
+    }
+  }
+}
+
+function exportSTL(){
+  let stretch=sliders.stretch.value();
+  let stl=["solid sculpture\n"];
+  for(let l=0;l<capturedLayers.length-1;l++){
+    let curr=capturedLayers[l];
+    let next=capturedLayers[l+1];
+    let zC=l*stretch;
+    let zN=(l+1)*stretch;
+    for(let i=0;i<curr.length;i++){
+      let ni=(i+1)%curr.length;
+      stl.push(makeFacet(curr[i],curr[ni],next[i],zC,zC,zN));
+      stl.push(makeFacet(next[i],curr[ni],next[ni],zN,zC,zN));
+    }
+  }
+  stl.push("endsolid sculpture");
+  const blob=new Blob(stl,{type:'application/sla'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download="WU_Sculpture_v6.stl";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(()=>{
+    URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  },100);
+}
+
+function makeFacet(p1,p2,p3,z1,z2,z3){
+  const v=(p,z)=>`${p.x.toFixed(3)} ${p.y.toFixed(3)} ${z.toFixed(3)}`;
+  return `facet normal 0 0 0
+outer loop
+vertex ${v(p1,z1)}
+vertex ${v(p2,z2)}
+vertex ${v(p3,z3)}
+endloop
+endfacet
+`;
+}
+
+function windowResized(){
+  resizeCanvas(windowWidth-360,windowHeight);
+}
+
+</script>
+</body>
+</html>
