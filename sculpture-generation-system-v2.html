@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>sculpture-generation-system-v2</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+
+<style>
+body{
+  margin:0;
+  background:#000;
+  overflow:hidden;
+}
+</style>
+</head>
+
+<body>
+
+<script>
+
+/**
+ * 吳沅冠雕塑生成系統 (Safari & Tablet Optimized)
+ * 字體：思源宋體 (Noto Serif TC)
+ * 介面：純黑白、極簡百分比、手動下載按鈕
+ */
+
+let nodes = [];
+let trail = []; 
+
+// 內部脈動參數
+let bezierAngle = [], pulseTheta = [], bezierSpeed = [], pulseSpeed = [], pulseMin = [];
+let radiusBase; 
+
+// === 核心效果控制 ===
+let itersPerDraw = 1;   
+let shrinkRate = 0.0025; 
+let fadeRate = 1.5;     
+let bg0 = 0; 
+
+let globalAlphaMultiplier = 0; 
+let fadeInDuration = 600; 
+let vpNoiseX, vpNoiseY;
+let trappedIndex = 0;
+let swapTimer = 0;
+
+// === 3D 錄製與 UI ===
+let nodeCount = 6; 
+let isRecording = false;
+let capturedLayers = [];
+let targetFrames = 0;
+let recBtn, downloadBtn, statusDiv, progressBar;
+let nInput, hInput, lhInput, mwInput, mlInput;
+
+class Node {
+  constructor(speedMultiplier, isCenterBound = false) {
+    this.isCenterBound = isCenterBound;
+    this.pos = this.isCenterBound ? 
+      createVector(random(width * 0.375, width * 0.625), random(height * 0.375, height * 0.625)) :
+      createVector(random(width), random(height));
+    this.vel = p5.Vector.random2D();
+    this.acc = createVector(0, 0);
+    this.baseMaxSpeed = 2.2 * speedMultiplier; 
+    this.noiseOffset = createVector(random(1000), random(1000));
+    this.speedTimer = random(60, 240); 
+    this.currentSpeedFactor = 1.0;     
+    this.targetSpeedFactor = random(0.5, 2.0); 
+  }
+
+  applyForce(force) { this.acc.add(force); }
+
+  update(vpX, vpY) {
+    this.speedTimer--;
+    if (this.speedTimer <= 0) {
+      this.targetSpeedFactor = random(0.2, 3.5);
+      this.speedTimer = random(60, 240);
+    }
+    this.currentSpeedFactor = lerp(this.currentSpeedFactor, this.targetSpeedFactor, 0.05);
+    let currentMaxSpeed = this.baseMaxSpeed * this.currentSpeedFactor;
+
+    if (this.isCenterBound) {
+      let cbMinX = width * 0.375, cbMaxX = width * 0.625;
+      let cbMinY = height * 0.375, cbMaxY = height * 0.625;
+      if (this.pos.x < cbMinX || this.pos.x > cbMaxX || this.pos.y < cbMinY || this.pos.y > cbMaxY) {
+        let seekCenterForce = createVector((cbMinX + cbMaxX) / 2 - this.pos.x, (cbMinY + cbMaxY) / 2 - this.pos.y);
+        this.applyForce(seekCenterForce.normalize().mult(0.65));
+      }
+    }
+
+    this.applyForce(p5.Vector.fromAngle(noise(this.noiseOffset.x, this.noiseOffset.y) * TAU * 4).mult(0.4));
+    this.noiseOffset.add(0.01, 0.01);
+
+    let dirToVp = p5.Vector.sub(this.pos, createVector(vpX, vpY));
+    if (dirToVp.mag() < 300) {
+      this.applyForce(dirToVp.normalize().mult(map(dirToVp.mag(), 0, 300, 3.5, 0)));
+    }
+
+    this.vel.add(this.acc);
+    this.vel.limit(currentMaxSpeed); 
+    this.pos.add(this.vel);
+    this.acc.mult(0); 
+    this.bounce();
+  }
+
+  bounce() {
+    let turnForce = 0.5, margin = 50; 
+    let minX = 0, maxX = width, minY = 0, maxY = height;
+    if (this.isCenterBound) {
+      minX = width * 0.375; maxX = width * 0.625; minY = height * 0.375; maxY = height * 0.625;
+      margin = 15; 
+    }
+    if (this.pos.x < minX + margin) this.applyForce(createVector(turnForce, 0));
+    if (this.pos.x > maxX - margin) this.applyForce(createVector(-turnForce, 0));
+    if (this.pos.y < minY + margin) this.applyForce(createVector(0, turnForce));
+    if (this.pos.y > maxY - margin) this.applyForce(createVector(0, -turnForce));
+  }
+}
+
+function setup() {
+  let canvas = createCanvas(windowWidth - 320, windowHeight);
+  canvas.position(320, 0);
+  createUI();
+  initSimulation();
+}
+
+function createUI() {
+  let panel = createDiv('').style('position','fixed').style('left','0').style('top','0')
+              .style('width','320px').style('height','100%').style('background','#fff')
+              .style('color','#000').style('padding','25px').style('box-sizing','border-box')
+              .style('font-family','serif').style('z-index','100')
+              .style('border-right','1px solid #000');
+  
+  createDiv('吳沅冠雕塑生成系統').style('font-size','18px').style('font-weight','bold').style('margin-bottom','25px').parent(panel);
+  
+  let labelStyle = 'font-size:13px; margin-bottom:4px; display:block;';
+  let inputStyle = 'width:100%; border:1px solid #000; background:#fff; padding:6px; margin-bottom:12px; font-family:inherit; font-size:14px;';
+
+  const addInput = (label, val) => {
+    createSpan(label).style(labelStyle).parent(panel);
+    return createInput(val, 'number').style(inputStyle).parent(panel);
+  };
+
+  nInput = addInput('引力數量（至少為三）', '6');
+  nInput.input(() => { nodeCount = max(3, int(nInput.value())); initSimulation(); });
+  
+  hInput = addInput('目標總高度 (mm)', '250');
+  lhInput = addInput('層厚度（mm)', '0.04');
+  mwInput = addInput('最大寬度限制 (mm)', '200');
+  mlInput = addInput('最大長度限制 (mm)', '200');
+
+  recBtn = createButton('開始錄製').style('width','100%').style('padding','12px').style('background','#000').style('color','#fff')
+           .style('border','none').style('cursor','pointer').style('margin-top','5px').parent(panel);
+  recBtn.mousePressed(startRecording);
+
+  downloadBtn = createButton('下載 STL').style('width','100%').style('padding','12px').style('background','#fff').style('color','#ccc')
+           .style('border','1px solid #ccc').style('cursor','not-allowed').style('margin-top','10px').parent(panel);
+  downloadBtn.attribute('disabled', '');
+  downloadBtn.mousePressed(exportSTL);
+
+  let resetBtn = createButton('重置').style('width','100%').style('padding','10px').style('background','#fff').style('color','#000')
+           .style('border','1px solid #000').style('cursor','pointer').style('margin-top','10px').parent(panel);
+  resetBtn.mousePressed(initSimulation);
+
+  statusDiv = createDiv('').style('margin-top','40px').style('font-size','16px').style('text-align','right').parent(panel);
+  let barBg = createDiv('').style('width','100%').style('height','2px').style('background','#eee').style('margin-top','5px').parent(panel);
+  progressBar = createDiv('').style('width','0%').style('height','100%').style('background','#000').parent(barBg);
+}
+
+function initSimulation() {
+  isRecording = false;
+  capturedLayers = [];
+  recBtn.removeAttribute('disabled');
+  downloadBtn.style('color','#ccc').style('border-color','#ccc').style('cursor','not-allowed').attribute('disabled', '');
+  
+  nodes = []; trail = []; bezierAngle = []; pulseTheta = []; bezierSpeed = []; pulseSpeed = []; pulseMin = [];
+  radiusBase = width / 12; 
+  trappedIndex = floor(random(nodeCount));
+  swapTimer = random(120, 360); 
+
+  for (let i = 0; i < nodeCount; i++) {
+    nodes.push(new Node(random(0.5, 3.5), i === trappedIndex));
+    bezierAngle[i] = (i * TAU / nodeCount);
+    pulseTheta[i] = random(TAU);
+    bezierSpeed[i] = 0.0025; pulseSpeed[i] = 0.002; pulseMin[i] = 0.5;
+  }
+  vpNoiseX = random(1000); vpNoiseY = random(2000);
+  frameCount = 0;
+  updateStatus(0);
+  loop();
+}
+
+function startRecording() {
+  targetFrames = floor(parseFloat(hInput.value()) / parseFloat(lhInput.value()));
+  capturedLayers = [];
+  isRecording = true;
+  recBtn.attribute('disabled', '');
+  downloadBtn.attribute('disabled', '');
+  updateStatus(0);
+}
+
+function updateStatus(percent) {
+  statusDiv.html(isRecording || capturedLayers.length >= targetFrames ? `${percent}%` : "");
+  progressBar.style('width', percent + '%');
+}
+
+function draw() {
+  background(bg0); 
+  noFill();
+
+  globalAlphaMultiplier = (frameCount <= fadeInDuration) ? map(frameCount, 0, fadeInDuration, 0, 1) : 1;
+
+  for (let i = 0; i < nodeCount; i++) nodes[i].update(width/2, height/2);
+
+  let pts = [];
+  for (let i = 0; i < nodeCount; i++) {
+    let lVec = p5.Vector.fromAngle(bezierAngle[i]).mult(radiusBase * map(sin(pulseTheta[i]), -1, 1, pulseMin[i], 1));
+    pts.push(p5.Vector.add(nodes[i].pos, lVec));
+    bezierAngle[i] += bezierSpeed[i];
+    pulseTheta[i] += pulseSpeed[i];
+  }
+  trail.push({ pts: pts, alpha: 255 });
+
+  strokeWeight(0.8); 
+  for (let i = trail.length - 1; i >= 0; i--) {
+    let t = trail[i]; stroke(255, t.alpha * globalAlphaMultiplier);
+    for (let k = 0; k < nodeCount; k++) {
+      let pPrev = t.pts[(k + nodeCount - 1) % nodeCount], pCurr = t.pts[k], pNext = t.pts[(k + 1) % nodeCount], pNextNext = t.pts[(k + 2) % nodeCount];
+      curve(pPrev.x, pPrev.y, pCurr.x, pCurr.y, pNext.x, pNext.y, pNextNext.x, pNextNext.y);
+    }
+    if ((t.alpha -= fadeRate) <= 0) trail.splice(i, 1);
+  }
+}
+
+function makeFacet(){}
+function exportSTL(){}
+
+
+</script>
+
+</body>
+</html>
